@@ -1,4 +1,4 @@
-import { test, equal, errorf, sql } from "@elements/app";
+import { test, equal, errorf, db } from "@elements/app";
 import { channelMembers, messages, toggleReaction } from "#app/shared/services/chat";
 import { createChannel, createUser, loginAs, mentionJobs, unread } from "#app/shared/services/fixtures";
 
@@ -25,9 +25,9 @@ test("channel", async () => {
     equal(unread(maya.id, general.id), 1);
     equal(unread(priya.id, general.id), 1);
 
-    let row = sql<{ userName: string; body: string }>(`
+    let row = db.query<{ userName: string; body: string }>`
       select userName, body from messages where id = ${msg.id}
-    `).firstOrThrow();
+    `.firstOrThrow();
 
     equal(row.userName, jonas.displayName);
     equal(row.body, "hello glowhollow");
@@ -37,7 +37,7 @@ test("channel", async () => {
     loginAs(jonas);
     let msg = messages.view({ channelId: general.id }).insert({ body: "hi", userId: maya.id, userName: maya.displayName });
 
-    let row = sql<{ userId: string; userName: string }>(`select userId, userName from messages where id = ${msg.id}`).firstOrThrow();
+    let row = db.query<{ userId: string; userName: string }>`select userId, userName from messages where id = ${msg.id}`.firstOrThrow();
     equal(row.userId, jonas.id);
     equal(row.userName, jonas.displayName);
   });
@@ -56,7 +56,7 @@ test("channel", async () => {
   });
 
   test("an offline member who is mentioned gets an email, an online one does not", async () => {
-    sql(`insert into presence (listenerId, userId, host) values (${`tab-${priya.id}`}, ${priya.id}, 'test')`);
+    db.query`insert into presence (listenerId, userId, host) values (${`tab-${priya.id}`}, ${priya.id}, 'test')`;
 
     loginAs(jonas);
     messages.view({ channelId: general.id }).insert({
@@ -67,7 +67,7 @@ test("channel", async () => {
   });
 
   test("an archived channel is read-only", async () => {
-    sql(`update channels set archived = true where id = ${general.id}`);
+    db.query`update channels set archived = true where id = ${general.id}`;
     loginAs(jonas);
 
     equal(await errorOf(() => messages.view({ channelId: general.id }).insert({ body: "anyone?" })), `#${general.name} is archived, so it's read-only.`);
@@ -88,9 +88,9 @@ test("channel", async () => {
     loginAs(maya);
     toggleReaction(msg.id, "🔥");
 
-    let reactions = () => sql<{ reactions: Record<string, string[]> }>(`
+    let reactions = () => db.query<{ reactions: Record<string, string[]> }>`
       select reactions from messages where id = ${msg.id}
-    `).firstOrThrow().reactions;
+    `.firstOrThrow().reactions;
 
     equal(reactions()["🔥"].length, 2);
 
@@ -113,7 +113,7 @@ test("channel", async () => {
     loginAs(maya, true);
     messages.view({ channelId: general.id }).delete(msg);
 
-    equal(sql(`select 1 from messages where id = ${msg.id}`).empty(), true);
+    equal(db.query`select 1 from messages where id = ${msg.id}`.empty(), true);
     equal(unread(priya.id, general.id), 0);
   });
 

@@ -1,4 +1,4 @@
-import { test, equal, session, sql } from "@elements/app";
+import { test, equal, session, db } from "@elements/app";
 import { signin } from "#app/shared/services/auth";
 import { createUser } from "#app/shared/services/fixtures";
 
@@ -31,7 +31,7 @@ test("signin", () => {
 
   test("refuses a removed member", () => {
     let theo = createUser("theo");
-    sql(`update users set removed = true where id = ${theo.id}`);
+    db.query`update users set removed = true where id = ${theo.id}`;
 
     equal(signinError(theo.email, "password123"), "This account has been removed from the community.");
     equal(session.isLoggedIn(), false);

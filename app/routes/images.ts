@@ -1,4 +1,4 @@
-import { Request, Response, session, sql } from "@elements/app";
+import { Request, Response, session, db } from "@elements/app";
 import { IMAGE_TYPES } from "#app/shared/services/chat";
 
 interface ImageBytes {
@@ -18,9 +18,9 @@ export default function serveImage(req: Request, res: Response) {
     return res.end();
   }
 
-  let img = sql<ImageBytes>(`
+  let img = db.query<ImageBytes>`
     select contentType, hash, data from images where id = ${req.params.id}
-  `).firstOrThrow();
+  `.firstOrThrow();
 
   if (req.params.hash !== img.hash) {
     res.status(404);

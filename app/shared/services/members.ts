@@ -1,4 +1,4 @@
-import { ForbiddenError, session, sql, tx } from "@elements/app";
+import { ForbiddenError, session, db } from "@elements/app";
 import { adminOrThrow } from "#app/shared/services/auth";
 import { clearUser } from "#app/shared/services/presence";
 
@@ -13,7 +13,7 @@ export interface MemberRow {
 }
 
 export function listMembers(): MemberRow[] {
-  return sql<MemberRow>(`
+  return db.query<MemberRow>`
     select u.id,
            u.email,
            u.displayName,
@@ -23,7 +23,7 @@ export function listMembers(): MemberRow[] {
            (select count(*)::int from messages m where m.userId = u.id) as messageCount
       from users u
      order by u.removed, u.role desc, lower(u.displayName)
-  `).all();
+  `.all();
 }
 
 /**
@@ -39,15 +39,15 @@ export function removeMember(userId: string): MemberRow[] {
     throw new ForbiddenError("You can't remove yourself.");
   }
 
-  let target = sql<{ role: string }>(`select role from users where id = ${userId}`).firstOrThrow("member not found");
+  let target = db.query<{ role: string }>`select role from users where id = ${userId}`.firstOrThrow("member not found");
 
   if (target.role === "admin") {
     throw new ForbiddenError("Admins can't be removed here.");
   }
 
-  tx(() => {
-    sql(`update users set removed = true where id = ${userId}`);
-    sql(`delete from channelMembers where userId = ${userId}`);
+  db.tx(() => {
+    db.query`update users set removed = true where id = ${userId}`;
+    db.query`delete from channelMembers where userId = ${userId}`;
   });
 
   for (let s of session.findActiveSessions("userId", userId)) {

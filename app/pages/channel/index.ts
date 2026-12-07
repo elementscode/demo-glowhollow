@@ -1,4 +1,4 @@
-import { Request, Response, NotFoundError, redirect, session, sql } from "@elements/app";
+import { Request, Response, NotFoundError, redirect, session, db } from "@elements/app";
 import html from "./template";
 import { activeUserOrThrow } from "#app/shared/services/auth";
 import { ChannelMember, channelMembers, channels, isMemberOrThrow, messages, typing } from "#app/shared/services/chat";
@@ -17,15 +17,15 @@ export default function route(req: Request, res: Response) {
     throw new NotFoundError("channel not found");
   }
 
-  sql(`select 1 from channels where id = ${channelId}`).firstOrThrow("channel not found");
+  db.query`select 1 from channels where id = ${channelId}`.firstOrThrow("channel not found");
   isMemberOrThrow(channelId);
 
   // Read before the page marks it read, to place the "new messages" line.
-  let membership = sql<ChannelMember>(`
+  let membership = db.query<ChannelMember>`
     select id, userId, channelId, lastReadAt, unread
       from channelMembers
      where userId = ${me.id} and channelId = ${channelId}
-  `).firstOrThrow();
+  `.firstOrThrow();
 
   // Listen before reading the roster, so a join in between still arrives.
   let presenceListener = presence.listen()

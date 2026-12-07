@@ -1,4 +1,4 @@
-import { test, equal, errorf, session, sql } from "@elements/app";
+import { test, equal, errorf, session, db } from "@elements/app";
 import { signup } from "#app/shared/services/auth";
 import { createChannel, uniqueName } from "#app/shared/services/fixtures";
 
@@ -19,23 +19,23 @@ test("signup", () => {
     let ada = uniqueName("ada");
     signup({ email: ` ${ada.toUpperCase()}@Example.com `, password: "longenough", displayName: ada });
 
-    let user = sql<{ id: string; email: string; role: string }>(`
+    let user = db.query<{ id: string; email: string; role: string }>`
       select id, email, role from users where displayName = ${ada}
-    `).firstOrThrow();
+    `.firstOrThrow();
 
     equal(user.email, `${ada}@example.com`);
     equal(user.role, "member");
     equal(session.get("userId"), user.id);
     equal(session.get("isAdmin"), false);
 
-    let joined = sql<{ channelId: string }>(`
+    let joined = db.query<{ channelId: string }>`
       select channelId from channelMembers where userId = ${user.id} order by channelId
-    `).all().map((r) => r.channelId).sort();
+    `.all().map((r) => r.channelId).sort();
 
-    let notJoined = sql(`
+    let notJoined = db.query`
       select 1 from channels c
        where not exists (select 1 from channelMembers m where m.channelId = c.id and m.userId = ${user.id})
-    `);
+    `;
 
     equal(notJoined.empty(), true);
     equal(joined.includes(general.id) && joined.includes(random.id), true);

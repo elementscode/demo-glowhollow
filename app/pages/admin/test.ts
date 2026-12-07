@@ -1,4 +1,4 @@
-import { test, equal, sql } from "@elements/app";
+import { test, equal, db } from "@elements/app";
 import { channels } from "#app/shared/services/chat";
 import { removeMember } from "#app/shared/services/members";
 import { createChannel, createUser, loginAs, uniqueName } from "#app/shared/services/fixtures";
@@ -23,14 +23,14 @@ test("admin", async () => {
     loginAs(maya, true);
     let books = channels.view().insert({ name: uniqueName("books"), topic: "Monthly reads" });
 
-    let missing = sql(`
+    let missing = db.query`
       select 1 from users u
        where not u.removed
          and not exists (select 1 from channelMembers m where m.channelId = ${books.id} and m.userId = u.id)
-    `);
+    `;
 
     equal(missing.empty(), true);
-    equal(sql(`select 1 from channelMembers where channelId = ${books.id} and userId = ${jonas.id}`).empty(), false);
+    equal(db.query`select 1 from channelMembers where channelId = ${books.id} and userId = ${jonas.id}`.empty(), false);
   });
 
   test("channel names are validated and unique", async () => {
@@ -51,9 +51,9 @@ test("admin", async () => {
     let renamed = view.update({ ...row, name, topic: "Anything goes" });
     view.update({ ...renamed, archived: true });
 
-    let saved = sql<{ name: string; topic: string; archived: boolean }>(`
+    let saved = db.query<{ name: string; topic: string; archived: boolean }>`
       select name, topic, archived from channels where id = ${random.id}
-    `).firstOrThrow();
+    `.firstOrThrow();
 
     equal(saved, { name, topic: "Anything goes", archived: true });
 
@@ -69,7 +69,7 @@ test("admin", async () => {
     let list = removeMember(jonas.id);
 
     equal(list.find((m) => m.id === jonas.id)?.removed, true);
-    equal(sql(`select 1 from channelMembers where userId = ${jonas.id}`).empty(), true);
+    equal(db.query`select 1 from channelMembers where userId = ${jonas.id}`.empty(), true);
   });
 
   test("admins can't be removed, and members can't remove anyone", async () => {

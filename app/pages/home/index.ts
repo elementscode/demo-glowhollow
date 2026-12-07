@@ -1,4 +1,4 @@
-import { Request, Response, redirect, session, sql } from "@elements/app";
+import { Request, Response, redirect, session, db } from "@elements/app";
 
 /** Home is the first open channel, or the sign-in page for a visitor. */
 export default function route(req: Request, res: Response) {
@@ -7,9 +7,9 @@ export default function route(req: Request, res: Response) {
     return;
   }
 
-  let first = sql<{ id: string }>(`
+  let first = db.query<{ id: string }>`
     select id from channels where not archived order by createdAt limit 1
-  `).first();
+  `.first();
 
   redirect(first ? `/c/${first.id}` : "/admin");
 }

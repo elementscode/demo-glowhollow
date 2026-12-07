@@ -1,4 +1,4 @@
-import { Channel, File, ForbiddenError, LiveTable, ValidationError, session, sql } from "@elements/app";
+import { Channel, File, ForbiddenError, LiveTable, ValidationError, session, db } from "@elements/app";
 import { activeUserOrThrow, adminOrThrow } from "#app/shared/services/auth";
 import { SendMentionJob } from "#app/jobs/send-mention";
 import { mentionedNames } from "#app/shared/services/mentions";
@@ -69,9 +69,9 @@ function cleanChannel(item: Partial<ChatChannel>): { name: string; topic: string
     throw new ValidationError("Keep the topic under 120 characters.");
   }
 
-  let taken = !sql(`
+  let taken = !db.query`
     select 1 from channels where lower(name) = ${name} and id <> ${item.id ?? null}::uuid
-  `).empty();
+  `.empty();
 
   if (taken) {
     throw new ValidationError(`#${name} already exists.`);
@@ -86,11 +86,11 @@ export let channels: LiveTable<ChatChannel> = new LiveTable<ChatChannel>({
 
     let { name, topic } = cleanChannel(item);
 
-    return sql<ChatChannel>(`
+    return db.query<ChatChannel>`
       insert into channels (id, name, topic)
            values (${item.id}, ${name}, ${topic})
         returning id, createdAt, name, topic, archived
-    `).firstOrThrow();
+    `.firstOrThrow();
   },
 
   update: (item) => {
@@ -98,12 +98,12 @@ export let channels: LiveTable<ChatChannel> = new LiveTable<ChatChannel>({
 
     let { name, topic } = cleanChannel(item);
 
-    return sql<ChatChannel>(`
+    return db.query<ChatChannel>`
       update channels
          set name = ${name}, topic = ${topic}, archived = ${item.archived}
        where id = ${item.id}
    returning id, createdAt, name, topic, archived
-    `).firstOrThrow("channel not found");
+    `.firstOrThrow("channel not found");
   },
 
   delete: () => {
@@ -118,12 +118,12 @@ export let channelMembers: LiveTable<ChannelMember> = new LiveTable<ChannelMembe
 
   // The one change a member makes to their own row: mark it read.
   update: (item) => {
-    return sql<ChannelMember>(`
+    return db.query<ChannelMember>`
       update channelMembers
          set unread = 0, lastReadAt = now()
        where id = ${item.id} and userId = ${session.getOrThrow("userId")}
    returning id, userId, channelId, lastReadAt, unread
-    `).firstOrThrow();
+    `.firstOrThrow();
   },
 
   delete: () => {
@@ -136,9 +136,9 @@ export let messages: LiveTable<Message> = new LiveTable<Message>({
     let me = activeUserOrThrow();
     let body = (item.body ?? "").trim();
 
-    let channel = sql<ChatChannel>(`
+    let channel = db.query<ChatChannel>`
       select id, createdAt, name, topic, archived from channels where id = ${item.channelId}
-    `).firstOrThrow("channel not found");
+    `.firstOrThrow("channel not found");
 
     if (channel.archived) {
       throw new ValidationError(`#${channel.name} is archived, so it's read-only.`);
@@ -147,9 +147,9 @@ export let messages: LiveTable<Message> = new LiveTable<Message>({
     let image: UploadedImage | undefined;
 
     if (item.imageId) {
-      image = sql<UploadedImage>(`
+      image = db.query<UploadedImage>`
         select id, hash from images where id = ${item.imageId} and userId = ${me.id}
-      `).firstOrThrow("image not found");
+      `.firstOrThrow("image not found");
     }
 
     if (!body && !image) {
@@ -160,11 +160,11 @@ export let messages: LiveTable<Message> = new LiveTable<Message>({
       throw new ValidationError(`Messages are limited to ${MAX_BODY} characters.`);
     }
 
-    let row = sql<Message>(`
+    let row = db.query<Message>`
       insert into messages (id, channelId, userId, userName, body, imageId, imageHash)
            values (${item.id}, ${channel.id}, ${me.id}, ${me.displayName}, ${body}, ${image?.id ?? null}, ${image?.hash ?? null})
         returning id, createdAt, channelId, userId, userName, body, imageId, imageHash, reactions
-    `).firstOrThrow();
+    `.firstOrThrow();
 
     emailOfflineMentions(row, channel);
 
@@ -189,14 +189,14 @@ function emailOfflineMentions(message: Message, channel: ChatChannel) {
     return;
   }
 
-  let recipients = sql<{ email: string; displayName: string }>(`
+  let recipients = db.query<{ email: string; displayName: string }>`
     select u.email, u.displayName
       from users u
      where lower(u.displayName) = any(${names}::text[])
        and u.id <> ${message.userId}
        and not u.removed
        and not exists (select 1 from presence p where p.userId = u.id)
-  `).all();
+  `.all();
 
   for (let r of recipients) {
     new SendMentionJob({
@@ -218,18 +218,18 @@ export function toggleReaction(messageId: string, emoji: string) {
     throw new ValidationError("Pick one of the listed reactions.");
   }
 
-  let removed = sql(`
+  let removed = db.query`
     delete from reactions
      where messageId = ${messageId} and userId = ${me.id} and emoji = ${emoji}
  returning id
-  `);
+  `;
 
   if (removed.empty()) {
-    sql(`
+    db.query`
       insert into reactions (messageId, userId, emoji)
            values (${messageId}, ${me.id}, ${emoji})
       on conflict do nothing
-    `);
+    `;
   }
 }
 
@@ -250,11 +250,11 @@ export function uploadImage(form: ImageForm): UploadedImage {
     throw new ValidationError("Images are limited to 5 MB.");
   }
 
-  return sql<UploadedImage>(`
+  return db.query<UploadedImage>`
     insert into images (userId, name, contentType, size, data)
          values (${me.id}, ${f.name}, ${f.contentType}, ${f.size}, ${f.data})
       returning id, hash
-  `).firstOrThrow();
+  `.firstOrThrow();
 }
 
 export const typing = new Channel<TypingPing>("typing");
@@ -274,10 +274,10 @@ export function notifyTyping(channelId: string, stopped: boolean) {
 export function isMemberOrThrow(channelId: string) {
   session.isLoggedInOrThrow();
 
-  let found = !sql(`
+  let found = !db.query`
     select 1 from channelMembers
      where userId = ${session.getOrThrow("userId")} and channelId = ${channelId}
-  `).empty();
+  `.empty();
 
   if (!found) {
     throw new ForbiddenError("You're not a member of this channel.");

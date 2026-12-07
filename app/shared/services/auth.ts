@@ -1,4 +1,4 @@
-import { sql, session, AuthError, ForbiddenError, SqlError } from "@elements/app";
+import { session, AuthError, ForbiddenError, SqlError, db } from "@elements/app";
 
 export interface User {
   id: string;
@@ -43,12 +43,12 @@ export function signin(email: string, password: string) {
     throw new AuthError("Enter your email and password.");
   }
 
-  let user = sql<User>(`
+  let user = db.query<User>`
     select id, email, displayName, role, removed
       from users
      where email = ${address}
        and passwordHash = crypt(${password}, passwordHash)
-  `).first();
+  `.first();
 
   if (!user) {
     throw new AuthError("That email and password don't match.");
@@ -78,22 +78,22 @@ export function signup(form: SignupForm) {
     throw new AuthError(`Passwords need at least ${MIN_PASSWORD} characters.`);
   }
 
-  if (!sql(`select 1 from users where email = ${address}`).empty()) {
+  if (!db.query`select 1 from users where email = ${address}`.empty()) {
     throw new AuthError("That email is already registered.");
   }
 
-  if (!sql(`select 1 from users where lower(displayName) = lower(${displayName})`).empty()) {
+  if (!db.query`select 1 from users where lower(displayName) = lower(${displayName})`.empty()) {
     throw new AuthError(`@${displayName} is taken. Try another display name.`);
   }
 
   let user: User;
 
   try {
-    user = sql<User>(`
+    user = db.query<User>`
       insert into users (email, passwordHash, displayName)
            values (${address}, crypt(${form.password}, genSalt('bf', 12)), ${displayName})
         returning id, email, displayName, role, removed
-    `).firstOrThrow();
+    `.firstOrThrow();
   } catch (err) {
     if (err instanceof SqlError) {
       throw new AuthError("That email or display name was just taken. Try another.");
@@ -114,11 +114,11 @@ export function signout() {
 export function activeUserOrThrow(): User {
   session.isLoggedInOrThrow();
 
-  let user = sql<User>(`
+  let user = db.query<User>`
     select id, email, displayName, role, removed
       from users
      where id = ${session.getOrThrow("userId")}
-  `).first();
+  `.first();
 
   if (!user || user.removed) {
     throw new AuthError("Your account is no longer active.");

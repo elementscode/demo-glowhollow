@@ -1,4 +1,4 @@
-import { Channel, session, sql } from "@elements/app";
+import { Channel, session, db } from "@elements/app";
 import { hostname } from "node:os";
 
 export interface PresenceEvent {
@@ -15,7 +15,7 @@ export interface RosterEntry {
 export const presence = new Channel<PresenceEvent>("presence");
 
 export function listRoster(): RosterEntry[] {
-  return sql<RosterEntry>(`
+  return db.query<RosterEntry>`
     select u.id,
            u.displayName,
            u.role,
@@ -23,7 +23,7 @@ export function listRoster(): RosterEntry[] {
       from users u
      where not u.removed
      order by lower(u.displayName)
-  `).all();
+  `.all();
 }
 
 /** @rpc */
@@ -34,26 +34,26 @@ export function roster(): RosterEntry[] {
 }
 
 export function join(listenerId: string, userId: string, channelId: string) {
-  sql(`
+  db.query`
     insert into presence (listenerId, userId, channelId, host)
          values (${listenerId}, ${userId}, ${channelId}, ${hostname()})
     on conflict do nothing
-  `);
+  `;
 
   presence.notify({ userId });
 }
 
 export function leave(listenerId: string, userId: string) {
-  sql(`delete from presence where listenerId = ${listenerId}`);
+  db.query`delete from presence where listenerId = ${listenerId}`;
   presence.notify({ userId });
 }
 
 export function clearUser(userId: string) {
-  sql(`delete from presence where userId = ${userId}`);
+  db.query`delete from presence where userId = ${userId}`;
   presence.notify({ userId });
 }
 
 /** Rows this host left behind when it last stopped. */
 export function clearThisHost() {
-  sql(`delete from presence where host = ${hostname()}`);
+  db.query`delete from presence where host = ${hostname()}`;
 }
