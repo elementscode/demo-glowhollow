@@ -1,12 +1,10 @@
 ![A chat app with channels and presence, built by Claude Code on Elements: the #general channel with messages, an image attachment, emoji reactions, an @mention, unread counts, members online and a typing indicator.](https://elements.dev/demos/01a0db1e-6bb5-7fe0-b637-9a1d9abcc6a6/poster?v=a3510b378c1e)
 
-# A chat app with channels and presence, built by Claude Code on Elements
+# Build your own chat app
 
-> Glowhollow is a full-stack app built with Claude Code on Elements.
+This repo is a finished chat app, built by Claude Code on Elements. One command runs your own copy. Use the app as it is, or ask Claude Code for the changes you want.
 
-Channels with unread counts, image attachments, emoji reactions, presence and typing indicators, and @mentions that email offline members, all live.
-
-Use this demo as inspiration, or as the starting point for your own app. Your agent creates a new app with this one as the scaffold, and you prompt it to add whatever features you want. The [demo page](https://elements.dev/demos/01a0db1e-6bb5-7fe0-b637-9a1d9abcc6a6) has the prompt that built this app.
+Channels with unread counts, image attachments, emoji reactions, presence and typing indicators, and @mentions that email offline members, all live. The [demo page](https://elements.dev/demos/01a0db1e-6bb5-7fe0-b637-9a1d9abcc6a6) has the prompt that built this app. The source is MIT licensed.
 
 ## Run it on your machine
 
